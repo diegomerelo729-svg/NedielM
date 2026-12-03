@@ -22,42 +22,56 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Configurar Gradle 8.9
+      - name: Configurar Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
       - name: Configurar Android SDK
         uses: android-actions/setup-android@v3
-        with:
-          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+
+      - name: Instalar SDK 35
+        run: |
+          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
 
       - name: Comprobar archivo ZIP
         run: |
-          if [ ! -f NEDIEL.zip ]; then
-            echo "ERROR: No se encontró NEDIEL.zip en la raíz del repositorio."
+          test -f NEDIEL.zip || {
+            echo "ERROR: No se encontró NEDIEL.zip"
             exit 1
-          fi
+          }
 
       - name: Extraer proyecto NEDIEL
         run: |
           mkdir -p extracted
           unzip -o NEDIEL.zip -d extracted
-          if [ ! -f extracted/NEDIEL/settings.gradle ]; then
-            echo "ERROR: No se encontró settings.gradle dentro de NEDIEL."
-            exit 1
-          fi
+          test -f extracted/NEDIEL/settings.gradle
           cp -R extracted/NEDIEL/. .
 
       - name: Verificar proyecto
         run: |
-          echo "Archivos del proyecto:"
-          ls -la
           test -f settings.gradle
           test -f app/build.gradle
+          echo "Proyecto NEDIEL encontrado."
 
-      - name: Compilar APK
-        run: gradle assembleDebug
+      - name: Compilar APK con reintentos
+        run: |
+          for attempt in 1 2 3 4; do
+            echo "Intento de compilación $attempt de 4"
+
+            if gradle assembleDebug --no-daemon --max-workers=2; then
+              echo "Compilación completada."
+              exit 0
+            fi
+
+            if [ "$attempt" -lt 4 ]; then
+              echo "Descargas limitadas. Esperando 60 segundos..."
+              sleep 60
+            fi
+          done
+
+          echo "No se pudo completar la compilación."
+          exit 1
 
       - name: Guardar APK
         uses: actions/upload-artifact@v4
