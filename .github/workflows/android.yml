@@ -28,32 +28,34 @@ jobs:
           gradle-version: '8.9'
 
       - name: Configurar Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
         with:
-          packages: |
-            platform-tools
-            platforms;android-35
-            build-tools;35.0.0
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
 
       - name: Comprobar ZIP
         run: |
-          test -f NEDIEL.zip || {
+          if [ ! -f NEDIEL.zip ]; then
             echo "ERROR: No se encontró NEDIEL.zip"
             exit 1
-          }
+          fi
 
       - name: Extraer proyecto NEDIEL
         run: |
           mkdir -p extracted
           unzip -o NEDIEL.zip -d extracted
-          test -f extracted/NEDIEL/settings.gradle
+
+          if [ ! -f extracted/NEDIEL/settings.gradle ]; then
+            echo "ERROR: No se encontró settings.gradle dentro del ZIP."
+            exit 1
+          fi
+
           cp -R extracted/NEDIEL/. .
 
-      - name: Verificar archivos
+      - name: Verificar proyecto
         run: |
           test -f settings.gradle
           test -f app/build.gradle
-          echo "Proyecto encontrado correctamente."
+          echo "Proyecto NEDIEL encontrado."
 
       - name: Compilar APK con reintentos
         run: |
@@ -61,17 +63,17 @@ jobs:
             echo "Intento $attempt de 4"
 
             if gradle assembleDebug --no-daemon --max-workers=2; then
-              echo "APK compilado correctamente."
+              echo "Compilación completada correctamente."
               exit 0
             fi
 
             if [ "$attempt" -lt 4 ]; then
-              echo "Esperando 60 segundos antes de reintentar..."
+              echo "Esperando 60 segundos..."
               sleep 60
             fi
           done
 
-          echo "ERROR: No se pudo compilar el APK."
+          echo "ERROR: No se pudo compilar NEDIEL."
           exit 1
 
       - name: Guardar APK
