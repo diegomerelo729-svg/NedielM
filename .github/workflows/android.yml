@@ -22,19 +22,20 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Configurar Gradle
+      - name: Configurar Gradle 8.9
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
       - name: Configurar Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          packages: |
+            platform-tools
+            platforms;android-35
+            build-tools;35.0.0
 
-      - name: Instalar SDK 35
-        run: |
-          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
-
-      - name: Comprobar archivo ZIP
+      - name: Comprobar ZIP
         run: |
           test -f NEDIEL.zip || {
             echo "ERROR: No se encontró NEDIEL.zip"
@@ -48,29 +49,29 @@ jobs:
           test -f extracted/NEDIEL/settings.gradle
           cp -R extracted/NEDIEL/. .
 
-      - name: Verificar proyecto
+      - name: Verificar archivos
         run: |
           test -f settings.gradle
           test -f app/build.gradle
-          echo "Proyecto NEDIEL encontrado."
+          echo "Proyecto encontrado correctamente."
 
       - name: Compilar APK con reintentos
         run: |
           for attempt in 1 2 3 4; do
-            echo "Intento de compilación $attempt de 4"
+            echo "Intento $attempt de 4"
 
             if gradle assembleDebug --no-daemon --max-workers=2; then
-              echo "Compilación completada."
+              echo "APK compilado correctamente."
               exit 0
             fi
 
             if [ "$attempt" -lt 4 ]; then
-              echo "Descargas limitadas. Esperando 60 segundos..."
+              echo "Esperando 60 segundos antes de reintentar..."
               sleep 60
             fi
           done
 
-          echo "No se pudo completar la compilación."
+          echo "ERROR: No se pudo compilar el APK."
           exit 1
 
       - name: Guardar APK
