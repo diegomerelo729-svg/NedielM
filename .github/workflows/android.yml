@@ -9,6 +9,7 @@ on:
 
 jobs:
   build:
+    name: Compilar aplicación NEDIEL
     runs-on: ubuntu-latest
 
     steps:
@@ -21,21 +22,39 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Configurar Gradle
+      - name: Configurar Gradle 8.9
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
       - name: Configurar Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
 
-      - name: Instalar SDK 35
-        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
-
-      - name: Extraer proyecto
+      - name: Comprobar archivo ZIP
         run: |
+          if [ ! -f NEDIEL.zip ]; then
+            echo "ERROR: No se encontró NEDIEL.zip en la raíz del repositorio."
+            exit 1
+          fi
+
+      - name: Extraer proyecto NEDIEL
+        run: |
+          mkdir -p extracted
           unzip -o NEDIEL.zip -d extracted
-          cp -r extracted/NEDIEL/. .
+          if [ ! -f extracted/NEDIEL/settings.gradle ]; then
+            echo "ERROR: No se encontró settings.gradle dentro de NEDIEL."
+            exit 1
+          fi
+          cp -R extracted/NEDIEL/. .
+
+      - name: Verificar proyecto
+        run: |
+          echo "Archivos del proyecto:"
+          ls -la
+          test -f settings.gradle
+          test -f app/build.gradle
 
       - name: Compilar APK
         run: gradle assembleDebug
@@ -45,3 +64,4 @@ jobs:
         with:
           name: NEDIEL-APK
           path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
